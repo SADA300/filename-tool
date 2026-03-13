@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Engineering Filename Generator Pro</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f4f6f8;padding:20px}
+.container{max-width:800px;margin:auto;background:white;padding:25px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.08)}
+h2{margin-top:0}
+label{font-weight:bold;display:block;margin-top:14px}
+input,select{width:100%;padding:10px;margin-top:6px;border:1px solid #ccc;border-radius:6px;font-size:14px}
+.buttons{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
+button{flex:1;padding:12px;border:none;border-radius:6px;font-size:14px;cursor:pointer}
+.generate{background:#2e7d32;color:white}
+.copy{background:#1565c0;color:white}
+.next{background:#ef6c00;color:white}
+.download{background:#6a1b9a;color:white}
+.export{background:#00897b;color:white}
+#result{margin-top:10px;font-weight:bold}
+.history{margin-top:20px;font-size:13px;background:#fafafa;padding:10px;border-radius:6px}
+.dropzone{margin-top:20px;border:2px dashed #bbb;border-radius:8px;padding:30px;text-align:center;background:#fcfcfc}
+.dropzone.hover{border-color:#1565c0;background:#f0f7ff}
+.filelist{margin-top:10px;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h2>Project Filename Generator</h2>
+
+<label>Systemnummer</label>
+<input id="systemnummer" type="text" placeholder="PA0702">
+
+<label>Løpenummer</label>
+<input id="lopenummer" type="number" placeholder="001">
+
+<label>Informasjonstype</label>
+<select id="informasjonstype" onchange="updateDokumenttype()">
+<option value="">Select</option>
+<option value="Attestasjon">Attestasjon</option>
+<option value="Beskrivelse">Beskrivelse</option>
+<option value="Bilde">Bilde</option>
+<option value="Bruksanvisning">Bruksanvisning</option>
+<option value="Drift">Drift</option>
+<option value="Grunninformasjon">Grunninformasjon</option>
+<option value="Identifikasjon">Identifikasjon</option>
+<option value="Kravoppnåelse">Kravoppnåelse</option>
+</select>
+
+<label>Dokumenttype</label>
+<select id="dokumenttype"></select>
+
+<label>Fritekst</label>
+<input id="fritekst" type="text" placeholder="Example: Fundament">
+
+<label>File extension</label>
+<select id="extension">
+<option>.pdf</option>
+<option>.docx</option>
+<option>.xlsx</option>
+<option>.png</option>
+</select>
+
+<div class="buttons">
+<button class="generate" onclick="generate()">Generate</button>
+<button class="copy" onclick="copyName()">Copy</button>
+<button class="next" onclick="nextNumber()">Next number</button>
+<button class="download" onclick="downloadTxt()">Download</button>
+<button class="export" onclick="exportCSV()">Export Excel</button>
+</div>
+
+<input id="result" readonly>
+
+<div class="dropzone" id="dropzone">
+Drag files here to rename them automatically
+<div class="filelist" id="filelist"></div>
+</div>
+
+<div class="history" id="history"></div>
+
+</div>
+
+<script>
+
+const options={
+"Bilde":["Bilde-kvalitetssikring"],
+"Bruksanvisning":["Betjeningsanvisning","Brukerveiledning"],
+"Grunninformasjon":["Grunninformasjon-komponent","Grunninformasjon-system"],
+"Drift":["Driftsplan","Garantidokument","Servicerapport"],
+"Identifikasjon":["Komponentliste","Tegningsliste","Objektliste"]
+}
+
+function updateDokumenttype(){
+let infotype=document.getElementById("informasjonstype").value
+let doc=document.getElementById("dokumenttype")
+doc.innerHTML=""
+
+if(options[infotype]){
+options[infotype].forEach(item=>{
+let opt=document.createElement("option")
+opt.value=item
+opt.text=item
+
+doc.appendChild(opt)
+})
+}
+}
+
+function clean(text){
+return text.trim().replace(/\s+/g,"-")
+}
+
+function generate(){
+
+let systemnummer=clean(document.getElementById("systemnummer").value)
+let lopenummer=document.getElementById("lopenummer").value
+let informasjonstype=clean(document.getElementById("informasjonstype").value)
+let dokumenttype=clean(document.getElementById("dokumenttype").value)
+let fritekst=clean(document.getElementById("fritekst").value)
+let ext=document.getElementById("extension").value
+
+if(!systemnummer||!lopenummer||!informasjonstype||!dokumenttype||!fritekst){
+alert("Fill all fields")
+return
+}
+
+lopenummer=lopenummer.toString().padStart(3,'0')
+
+let filename=`${systemnummer}-${lopenummer}-${informasjonstype}-${dokumenttype}-${fritekst}${ext}`
+
+document.getElementById("result").value=filename
+saveHistory(filename)
+
+return filename
+}
+
+function copyName(){
+let text=document.getElementById("result").value
+navigator.clipboard.writeText(text)
+}
+
+function nextNumber(){
+let input=document.getElementById("lopenummer")
+let num=parseInt(input.value||0)
+num++
+input.value=num
+}
+
+function downloadTxt(){
+let name=document.getElementById("result").value
+if(!name) return
+
+let blob=new Blob([name],{type:"text/plain"})
+let a=document.createElement("a")
+a.href=URL.createObjectURL(blob)
+a.download="filename.txt"
+a.click()
+}
+
+function saveHistory(name){
+let list=JSON.parse(localStorage.getItem("fileHistory")||"[]")
+list.unshift(name)
+list=list.slice(0,20)
+localStorage.setItem("fileHistory",JSON.stringify(list))
+showHistory()
+}
+
+function showHistory(){
+let list=JSON.parse(localStorage.getItem("fileHistory")||"[]")
+let box=document.getElementById("history")
+box.innerHTML="Recent filenames:<br><br>"+list.join("<br>")
+}
+
+showHistory()
+
+// Excel export
+
+function exportCSV(){
+
+let list=JSON.parse(localStorage.getItem("fileHistory")||"[]")
+
+if(list.length===0) return
+
+let csv="Filename\n"
+
+list.forEach(name=>{
+csv+=name+"\n"
+})
+
+let blob=new Blob([csv],{type:"text/csv"})
+let a=document.createElement("a")
+
+a.href=URL.createObjectURL(blob)
+a.download="project_file_register.csv"
+
+a.click()
+
+}
+
+// Drag and drop rename preview
+
+const dropzone=document.getElementById("dropzone")
+const filelist=document.getElementById("filelist")
+
+
+dropzone.addEventListener("dragover",e=>{
+e.preventDefault()
+dropzone.classList.add("hover")
+})
+
+
+dropzone.addEventListener("dragleave",()=>{
+dropzone.classList.remove("hover")
+})
+
+
+dropzone.addEventListener("drop",e=>{
+
+e.preventDefault()
+dropzone.classList.remove("hover")
+
+let files=[...e.dataTransfer.files]
+let base=generate()
+
+if(!base) return
+
+filelist.innerHTML=""
+
+files.forEach((file,i)=>{
+
+let ext=file.name.split('.').pop()
+
+let newName=base.replace(/\.[^/.]+$/,'')+"-"+(i+1)+"."+ext
+
+let div=document.createElement("div")
+div.textContent=file.name+"  →  "+newName
+filelist.appendChild(div)
+
+saveHistory(newName)
+
+})
+
+})
+
+</script>
+
+</body>
+</html>
